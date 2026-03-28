@@ -1,0 +1,199 @@
+import sqlite3
+
+# Lidhje me databazën SQLite
+conn = sqlite3.connect('biblioteka.db')
+import os
+print(os.path.abspath("biblioteka.db"))
+cur = conn.cursor()
+
+# Krijo tabelën nëse nuk ekziston
+cur.execute('''
+CREATE TABLE IF NOT EXISTS libra (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    titull TEXT,
+    autor TEXT,
+    kategori TEXT,
+    viti_botimit INTEGER,
+    huazuar TEXT DEFAULT 'Jo'
+)
+''')
+conn.commit()
+
+# Funksion për të parë librat
+def shiko_libra():
+    cur.execute("SELECT * FROM libra")
+    libra = cur.fetchall()
+    if not libra:
+        print("Nuk ka libra të regjistruar.\n")
+        return
+    for l in libra:
+        status = "I huazuar" if l[5] == 'Po' else "I disponueshëm"
+        print(f"{l[0]} - {l[1]} ({l[2]}), {l[3]}, {l[4]} - {status}")
+    print()
+
+# Funksion për të shtuar libër
+def shto_libri():
+    t = input("Titulli: ")
+    a = input("Autori: ")
+    k = input("Kategori: ")
+    try:
+        v = int(input("Viti i botimit: "))
+    except ValueError:
+        print("Viti duhet të jetë numër!\n")
+        return
+    cur.execute("INSERT INTO libra (titull, autor, kategori, viti_botimit) VALUES (?,?,?,?)",
+                (t, a, k, v))
+    conn.commit()
+    print("Libri u shtua me sukses!\n")
+
+# Funksion për të fshirë libër
+def fshi_libri():
+    shiko_libra()
+    try:
+        n = int(input("Numri i librit për fshirje: "))
+        cur.execute("SELECT * FROM libra WHERE id=?", (n,))
+        r = cur.fetchone()
+        if not r:
+            print("Numri i dhënë nuk ekziston!\n")
+        else:
+            cur.execute("DELETE FROM libra WHERE id=?", (n,))
+            conn.commit()
+            print("Libri u fshi me sukses!\n")
+    except ValueError:
+        print("Ju lutem shkruani një numër të vlefshëm!\n")
+
+# Funksion për huazimin e librit
+def huazo_librin():
+    shiko_libra()
+    try:
+        n = int(input("Numri i librit për huazim: "))
+        cur.execute("SELECT huazuar FROM libra WHERE id=?", (n,))
+        r = cur.fetchone()
+        if not r:
+            print("Numri i dhënë nuk ekziston!\n")
+        elif r[0] == 'Po':
+            print("Libri tashmë është i huazuar!\n")
+        else:
+            cur.execute("UPDATE libra SET huazuar='Po' WHERE id=?", (n,))
+            conn.commit()
+            print("Libri u huazua me sukses!\n")
+    except ValueError:
+        print("Ju lutem shkruani një numër të vlefshëm!\n")
+
+# Funksion për kthimin e librit
+def kthe_libri():
+    shiko_libra()
+    try:
+        n = int(input("Numri i librit për kthim: "))
+        cur.execute("SELECT huazuar FROM libra WHERE id=?", (n,))
+        r = cur.fetchone()
+        if not r:
+            print("Numri i dhënë nuk ekziston!\n")
+        elif r[0] == 'Jo':
+            print("Ky libër nuk ishte i huazuar!\n")
+        else:
+            cur.execute("UPDATE libra SET huazuar='Jo' WHERE id=?", (n,))
+            conn.commit()
+            print("Libri u kthye me sukses!\n")
+    except ValueError:
+        print("Ju lutem shkruani një numër të vlefshëm!\n")
+
+# Funksion për kërkimin e librit
+def kerkimi():
+    fjale = input("Shkruaj titull ose autor për kërkim: ")
+    cur.execute("SELECT * FROM libra WHERE titull LIKE ? OR autor LIKE ?", ('%' + fjale + '%', '%' + fjale + '%'))
+    r = cur.fetchall()
+    if not r:
+        print("Nuk u gjet asnjë libër.\n")
+    else:
+        for l in r:
+            status = "I huazuar" if l[5] == 'Po' else "I disponueshëm"
+            print(f"{l[0]} - {l[1]} ({l[2]}), {l[3]}, {l[4]} - {status}")
+    print()
+
+# Funksion për raportin e librave të huazuar
+def raport_vonuar():
+    cur.execute("SELECT * FROM libra WHERE huazuar='Po'")
+    r = cur.fetchall()
+    if not r:
+        print("Nuk ka libra të huazuar.\n")
+    else:
+        print("Librat e huazuar:")
+        for l in r:
+            print(f"{l[0]} - {l[1]} ({l[2]})")
+    print()
+
+# Funksion për panelin e administratorit
+def panel_admin():
+    while True:
+        print("\n--- PANEL ADMINISTRATORI ---")
+        print("1. Shiko statistika librash")
+        print("2. Fshi të gjithë librat")
+        print("3. Kthe në menu kryesore")
+
+        zg = input("Zgjedh një opsion: ")
+
+        if zg == '1':
+            cur.execute("SELECT COUNT(*) FROM libra")
+            total = cur.fetchone()[0]
+            cur.execute("SELECT COUNT(*) FROM libra WHERE huazuar='Po'")
+            huazuar = cur.fetchone()[0]
+            cur.execute("SELECT COUNT(*) FROM libra WHERE huazuar='Jo'")
+            disponueshem = cur.fetchone()[0]
+            print(f"\nTotali i librave: {total}")
+            print(f"Libra të huazuar: {huazuar}")
+            print(f"Libra të disponueshëm: {disponueshem}\n")
+
+        elif zg == '2':
+            konfirmo = input("Je i sigurt që do të fshish të gjithë librat? (po/jo): ")
+            if konfirmo.lower() == 'po':
+                cur.execute("DELETE FROM libra")
+                conn.commit()
+                print("Të gjithë librat u fshinë!\n")
+            else:
+                print("Fshirja u anulua.\n")
+
+        elif zg == '3':
+            break
+        else:
+            print("Opsion i pavlefshëm!\n")
+
+# Menu kryesore
+print("Mirësevini në sistemin e menaxhimit të bibliotekës!\n")
+
+while True:
+    print("1. Shto libër")
+    print("2. Shiko librat")
+    print("3. Fshi libër")
+    print("4. Huazo libër")
+    print("5. Kthe libër")
+    print("6. Kërkim i librit")
+    print("7. Raport libra të huazuar")
+    print("8. Panel administratori")
+    print("9. Dil")
+
+    zg = input("Zgjedh një opsion: ")
+    if zg == '1':
+        shto_libri()
+    elif zg == '2':
+        shiko_libra()
+    elif zg == '3':
+        fshi_libri()
+    elif zg == '4':
+        huazo_librin()
+    elif zg == '5':
+        kthe_libri()
+    elif zg == '6':
+        kerkimi()
+    elif zg == '7':
+        raport_vonuar()
+    elif zg == '8':
+        panel_admin()
+    elif zg == '9':
+        print("Mirëupafshim, lexim të këndshëm!")
+        break
+    else:
+        print("Opsion i pavlefshëm!\n")
+import os
+print("KETU RUAHET DB:", os.path.abspath("biblioteka.db"))
+conn.close()
